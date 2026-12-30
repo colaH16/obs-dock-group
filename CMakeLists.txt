@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.28)
 project(OBSDockWindow VERSION 0.1.0 LANGUAGES CXX)
-set(ODG_BUILD "2" CACHE STRING "Independent numeric bundle build")
+set(ODG_BUILD "3" CACHE STRING "Independent numeric bundle build")
 if(NOT ODG_BUILD MATCHES "^[1-9][0-9]*$")
   message(FATAL_ERROR "Invalid ODG_BUILD")
 endif()
@@ -23,6 +23,8 @@ if(ODW_PLUGIN)
   endif()
   enable_language(OBJCXX)
   set(CMAKE_OBJCXX_STANDARD 20)
+  # Re-sign both bundles when the configured version or build changes.
+  configure_file(src/Info.plist.in Info.plist @ONLY)
   add_executable(OBSDockGroupUpgrade MACOSX_BUNDLE src/upgrade.mm)
   target_compile_options(OBSDockGroupUpgrade PRIVATE -fobjc-arc -Wall -Wextra)
   target_link_libraries(OBSDockGroupUpgrade PRIVATE "-framework AppKit")
@@ -30,6 +32,7 @@ if(ODW_PLUGIN)
     MACOSX_BUNDLE_GUI_IDENTIFIER app.cola16.obs-dock-group.upgrade
     MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
     MACOSX_BUNDLE_BUNDLE_VERSION "${ODG_BUILD}"
+    LINK_DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/Info.plist"
     OSX_ARCHITECTURES arm64)
   add_custom_command(TARGET OBSDockGroupUpgrade POST_BUILD
     COMMAND /usr/bin/codesign --force --sign - --timestamp=none "$<TARGET_BUNDLE_DIR:OBSDockGroupUpgrade>"
@@ -50,12 +53,11 @@ if(ODW_PLUGIN)
   target_link_options(OBSDockWindow PRIVATE "LINKER:${fw}/libobs.framework/libobs")
   set_target_properties(OBSDockWindow PROPERTIES
     BUNDLE TRUE BUNDLE_EXTENSION plugin PREFIX ""
+    MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_BINARY_DIR}/Info.plist"
     BUILD_WITH_INSTALL_RPATH TRUE INSTALL_RPATH "@executable_path/../Frameworks"
+    LINK_DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/Info.plist"
     OSX_ARCHITECTURES arm64)
-  configure_file(src/Info.plist.in Info.plist @ONLY)
   add_custom_command(TARGET OBSDockWindow POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_BINARY_DIR}/Info.plist"
-      "$<TARGET_BUNDLE_CONTENT_DIR:OBSDockWindow>/Info.plist"
     COMMAND /usr/bin/codesign --force --sign - --timestamp=none "$<TARGET_BUNDLE_DIR:OBSDockWindow>"
     VERBATIM)
 endif()

@@ -1,9 +1,12 @@
 #include "docks.hpp"
 #include <QApplication>
+#include <QComboBox>
 #include <QMenu>
 #include <QMessageBox>
+#include <QPushButton>
 #include <QScopedValueRollback>
 #include <QScreen>
+#include <QScrollArea>
 #include <algorithm>
 #include <utility>
 #include <QThread>
@@ -11,9 +14,36 @@
 
 namespace odw {
 namespace {
-const QStringList builtin{"scenesDock", "sourcesDock", "mixerDock", "transitionsDock",
-                          "statsDock", "controlsDock"};
+const QString frameRelay = "framerelay-monitor";
+const QStringList supported{"scenesDock", "sourcesDock", "mixerDock", "transitionsDock",
+                            "statsDock", "controlsDock", frameRelay};
 constexpr int layoutVersion = 1;
+
+// The dock ID alone is not proof of compatibility. Accept only the verified
+// FrameRelay monitor: a plain QWidget tree without native views.
+bool isFrameRelayMonitor(const QWidget *content)
+{
+    // The monitor class has no Q_OBJECT, so it reports QWidget's meta-object.
+    if (!content || content->metaObject() != &QWidget::staticMetaObject)
+        return false;
+    const auto direct = Qt::FindDirectChildrenOnly;
+    const auto sources = content->findChildren<QComboBox *>(direct);
+    const auto timers = content->findChildren<QTimer *>(direct);
+    if (sources.size() != 1 || sources.first()->accessibleName() != "FrameRelay source" ||
+        content->findChildren<QPushButton *>(direct).size() != 1 ||
+        content->findChildren<QScrollArea *>(direct).size() != 1 ||
+        timers.size() != 1 || timers.first()->interval() != 1000)
+        return false;
+    const auto native = [](const QWidget *w) {
+        return w->testAttribute(Qt::WA_NativeWindow) || w->testAttribute(Qt::WA_PaintOnScreen) ||
+               w->inherits("QWindowContainer");
+    };
+    const auto widgets = content->findChildren<QWidget *>();
+    return !native(content) && std::none_of(widgets.begin(), widgets.end(), [&](const QWidget *w) {
+        // Popups such as the combo box list are separate windows, not embedded views.
+        return w->window() == content->window() && native(w);
+    });
+}
 
 // Qt deletes QWidget children during teardown. Give borrowed docks back
 // before QMainWindow starts tearing down its layout, even on a direct delete.
@@ -90,20 +120,24 @@ QList<Choice> Docks::choices() const
     for (auto d : all) {
         const auto id = d->objectName();
         QString reason;
-        if (!builtin.contains(id))
-            reason = id == "framerelay-monitor" ? "호환성 시험 대기 중" : "지원하지 않는 외부 독";
+        if (id == "youtubeLiveControlPanel")
+            reason = "OBS 내장 YouTube 브라우저 독은 지원하지 않음";
+        else if (!supported.contains(id))
+            reason = "지원하지 않는 외부 독";
         else if (main->findChildren<QDockWidget *>(id).size() != 1)
             reason = "중복된 독 식별자";
         else if (!d->inherits("OBSDock") || !d->widget() || !menu ||
                  !menu->actions().contains(d->toggleViewAction()) ||
                  main->dockWidgetArea(d) == Qt::NoDockWidgetArea)
-            reason = "OBS 기본 독 구조를 확인할 수 없음";
+            reason = "OBS 독 구조를 확인할 수 없음";
+        else if (id == frameRelay && !isFrameRelayMonitor(d->widget()))
+            reason = "FrameRelay Monitor 구조를 확인할 수 없음";
         list << Choice{id, d->windowTitle(), reason, !d->isHidden()};
     }
     std::stable_sort(list.begin(), list.end(), [](const Choice &a, const Choice &b) {
         if (a.reason.isEmpty() != b.reason.isEmpty())
             return a.reason.isEmpty();
-        return builtin.indexOf(a.id) < builtin.indexOf(b.id);
+        return supported.indexOf(a.id) < supported.indexOf(b.id);
     });
     return list;
 }
@@ -121,13 +155,23 @@ void Docks::choose()
     updateAction();
     qApp->installEventFilter(this);
     QPointer<Docks> alive(this);
+    const auto offered = remaining();
     const auto ids = selectDocks(main, choices(), loadLayout(file).ids);
     if (!alive)
         return;
     qApp->removeEventFilter(this);
     selecting = false;
     updateAction();
-    if (!cancel && main && !ids.isEmpty() && !open(ids) && main && !cancel)
+    // A dock re-registered under the same ID while the dialog was open is not
+    // the one the user chose. Deleted docks leave null pointers in the snapshot.
+    const auto unchanged = [&] {
+        return std::all_of(ids.begin(), ids.end(), [&](const QString &id) {
+            const QPointer<QDockWidget> d =
+                main->findChild<QDockWidget *>(id, Qt::FindDirectChildrenOnly);
+            return d && offered.contains(d);
+        });
+    };
+    if (!cancel && main && !ids.isEmpty() && !(unchanged() && open(ids)) && main && !cancel)
         QMessageBox::warning(main, "독 모으기", "독 상태가 변경되어 이동을 취소했습니다.");
 }
 
@@ -154,20 +198,24 @@ void Docks::constrain()
 void Docks::arrange()
 {
     // Build two rows without a central widget. Split each row independently.
-    auto *first = loans.first().dock.data();
-    host->addDockWidget(Qt::LeftDockWidgetArea, first);
+    // A dock can be deleted synchronously by its owner; open() then aborts.
+    const auto split = [this](int after, int dock, Qt::Orientation orientation) {
+        if (loans[after].dock && loans[dock].dock)
+            host->splitDockWidget(loans[after].dock, loans[dock].dock, orientation);
+    };
+    host->addDockWidget(Qt::LeftDockWidgetArea, loans.first().dock);
     const int columns = loans.size() <= 3 ? int(loans.size()) : (int(loans.size()) + 1) / 2;
     if (loans.size() > columns)
-        host->splitDockWidget(first, loans[columns].dock, Qt::Vertical);
+        split(0, columns, Qt::Vertical);
     for (int i = 1; i < loans.size(); ++i)
         if (i != columns)
-            host->splitDockWidget(loans[i-1].dock, loans[i].dock, Qt::Horizontal);
+            split(i - 1, i, Qt::Horizontal);
 }
 
 bool Docks::open(const QStringList &ids)
 {
     if (!qApp || QThread::currentThread() != qApp->thread() || !main || !lock || !reset ||
-        lock->isChecked() || busy || selecting || host || ids.isEmpty() || ids.size() > builtin.size())
+        lock->isChecked() || busy || selecting || host || ids.isEmpty() || ids.size() > supported.size())
         return false;
     const auto candidates = choices();
     QList<Loan> selected;
@@ -319,7 +367,9 @@ void Docks::release(bool persist)
         if (!d || !main)
             continue;
         d->setFeatures(lock && lock->isChecked() ? QDockWidget::NoDockWidgetFeatures : item.features);
-        if (!main->restoreDockWidget(d)) {
+        if (!d || !main)
+            continue;
+        if (!main->restoreDockWidget(d) && d && main) {
             main->addDockWidget(item.area, d);
             qWarning("OBS Dock Group: restored dock to its original area without a placeholder");
         }
@@ -330,6 +380,9 @@ void Docks::release(bool persist)
         if (d)
             d->setVisible(!item.hidden);
     }
+    // A dock may have been removed while the loop above was returning it.
+    exact = exact && std::all_of(loans.cbegin(), loans.cend(),
+                                 [](const Loan &x) { return !x.dock.isNull(); });
     if (exact && main && !main->restoreState(before))
         qWarning("OBS Dock Group: could not replay original layout");
     // A different display arrangement may make the old floating location unreachable.
