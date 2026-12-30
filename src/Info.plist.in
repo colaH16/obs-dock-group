@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "https://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleExecutable</key><string>OBSDockWindow</string>
+<key>CFBundleIdentifier</key><string>app.cola16.obs-dock-window</string>
+<key>CFBundleName</key><string>OBS Dock Group</string>
+<key>CFBundlePackageType</key><string>BNDL</string>
+<key>CFBundleShortVersionString</key><string>@PROJECT_VERSION@</string>
+<key>CFBundleVersion</key><string>@ODG_BUILD@</string>
+<key>NSHighResolutionCapable</key><true/>
+</dict></plist>
