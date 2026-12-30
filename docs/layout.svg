@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1080 420" width="1080" height="420" role="img" aria-labelledby="title desc">
+  <title id="title">OBS Dock Group</title>
+  <desc id="desc">An editable scene in the OBS main window, with Scenes, Sources, Audio Mixer, and Controls grouped in a second window.</desc>
+  <defs>
+    <linearGradient id="back" x2="1" y2="1"><stop stop-color="#2e2143"/><stop offset=".6" stop-color="#191927"/><stop offset="1" stop-color="#141d30"/></linearGradient>
+    <linearGradient id="sky" x2=".2" y2="1"><stop stop-color="#6441a4"/><stop offset=".6" stop-color="#df88bb"/><stop offset="1" stop-color="#ffbd8f"/></linearGradient>
+    <linearGradient id="vu"><stop stop-color="#68dfba"/><stop offset=".71" stop-color="#68dfba"/><stop offset=".72" stop-color="#ffcd7d"/><stop offset="1" stop-color="#ff946d"/></linearGradient>
+    <g id="dots"><circle r="4.8" fill="#fa7773"/><circle cx="16" r="4.8" fill="#faca65"/><circle cx="32" r="4.8" fill="#72d795"/></g>
+    <g id="handle"><rect x="-4" y="-4" width="8" height="8" fill="#fff" stroke="#ff547b" stroke-width="1.5"/></g>
+    <g id="rows"><rect width="132" height="7" rx="3.5"/><rect y="24" width="104" height="7" rx="3.5"/><rect y="48" width="120" height="7" rx="3.5"/></g>
+    <clipPath id="scene"><rect x="54" y="76" width="520" height="292" rx="3"/></clipPath>
+  </defs>
+  <rect width="1080" height="420" rx="24" fill="url(#back)"/>
+  <g font-family="-apple-system, BlinkMacSystemFont, Arial, sans-serif" fill="#f5f4fb" font-size="16" font-weight="600">
+    <rect x="34" y="32" width="560" height="356" rx="14" fill="#181a22" stroke="#71667d"/>
+    <use xlink:href="#dots" x="56" y="53"/>
+    <text x="314" y="59" text-anchor="middle">OBS Studio</text>
+    <g clip-path="url(#scene)">
+      <rect x="54" y="76" width="520" height="292" fill="url(#sky)"/>
+      <circle cx="409" cy="200" r="54" fill="#ffebbe"/>
+      <path d="M54 233L152 166 200 201 262 176 376 252 505 183 574 232V368H54Z" fill="#9a599d"/>
+      <path d="M54 255L158 216 308 276 400 240 475 251 574 196V368H54Z" fill="#583e83"/>
+      <path d="M54 259Q142 253 239 306T574 246V368H54Z" fill="#34295f"/>
+      <path d="M54 280Q241 393 574 289V368H54Z" fill="#201e43"/>
+      <g fill="#fff4df"><circle cx="102" cy="119" r="2"/><circle cx="221" cy="140" r="2"/><circle cx="484" cy="111" r="2"/><circle cx="171" cy="102" r="1"/><circle cx="358" cy="132" r="1.5"/><circle cx="314" cy="150" r="1"/></g>
+    </g>
+    <rect x="95" y="241" width="208" height="74" fill="#1d1535" fill-opacity=".8" stroke="#ff547b" stroke-width="2"/>
+    <text x="199" y="286" text-anchor="middle" font-size="24" letter-spacing="2">ON AIR</text>
+    <use xlink:href="#handle" x="95" y="241"/><use xlink:href="#handle" x="303" y="241"/><use xlink:href="#handle" x="95" y="315"/><use xlink:href="#handle" x="303" y="315"/>
+    <path d="M303 314l5 30 7-9 8 13 6-4-8-12 12-2z" stroke="#171827" stroke-width="2" fill="white"/>
+    <rect x="618" y="32" width="428" height="356" rx="14" fill="#181a22" stroke="#71667d"/>
+    <use xlink:href="#dots" x="640" y="53"/>
+    <text x="832" y="59" text-anchor="middle">OBS Dock Group</text>
+    <g fill="#2c2f3e"><rect x="634" y="76" width="194" height="134" rx="5"/><rect x="836" y="76" width="194" height="134" rx="5"/><rect x="634" y="218" width="194" height="150" rx="5"/><rect x="836" y="218" width="194" height="150" rx="5"/></g>
+    <text x="650" y="105">Scenes</text><text x="852" y="105">Sources</text>
+    <rect x="645" y="121" width="172" height="22" rx="4" fill="#7456bf"/>
+    <use xlink:href="#rows" x="655" y="129" fill="#c8c1e4"/><use xlink:href="#rows" x="857" y="129" fill="#9b9daf"/>
+    <text x="650" y="248">Audio Mixer</text><text x="852" y="248">Controls</text>
+    <g stroke="#555769" stroke-width="4" stroke-linecap="round"><path d="M653 294h156m-156 53h156"/></g>
+    <g fill="url(#vu)"><rect x="650" y="266" width="146" height="6" rx="2"/><rect x="650" y="275" width="135" height="6" rx="2"/><rect x="650" y="319" width="116" height="6" rx="2"/><rect x="650" y="328" width="100" height="6" rx="2"/></g>
+    <g fill="#e0d5ff"><circle cx="767" cy="294" r="6"/><circle cx="729" cy="347" r="6"/></g>
+    <rect x="852" y="264" width="162" height="39" rx="6" fill="#7654c2"/>
+    <rect x="852" y="313" width="162" height="39" rx="6" fill="#43475b"/>
+    <g text-anchor="middle" font-size="14"><text x="933" y="289">Start Streaming</text><text x="933" y="338">Start Recording</text></g>
+  </g>
+</svg>

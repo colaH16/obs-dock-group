@@ -13,7 +13,7 @@ OBS_DECLARE_MODULE()
 namespace {
 odw::Docks *controller = nullptr;
 bool listening = false;
-QPointer<QAction> action;
+QPointer<QAction> action, ungroupAction;
 
 std::unique_ptr<odg::Responder> responder;
 std::atomic_bool stream{false}, recording{false}, replay{false};
@@ -33,6 +33,8 @@ void cleanup()
     controller = nullptr;
     if (action)
         delete action.data();
+    if (ungroupAction)
+        delete ungroupAction.data();
 }
 
 // On macOS Cocoa can initiate session commit before sending QEvent::Quit.
@@ -42,14 +44,14 @@ void projectSaving(obs_data_t *, bool saving, void *)
 {
     if (saving && controller && qApp && QThread::currentThread() == qApp->thread() &&
         qApp->isSavingSession())
-        controller->restore();
+        controller->prepareShutdown();
 }
 
 void frontendEvent(enum obs_frontend_event event, void *)
 {
     if (event == OBS_FRONTEND_EVENT_EXIT || event == OBS_FRONTEND_EVENT_SCRIPTING_SHUTDOWN) {
         listening = false;
-        cleanup();
+        cleanup(); // saves the layout and returns the docks
         return;
     }
     if (event == OBS_FRONTEND_EVENT_STREAMING_STARTING || event == OBS_FRONTEND_EVENT_STREAMING_STOPPING)
@@ -88,8 +90,11 @@ void frontendEvent(enum obs_frontend_event event, void *)
     const QString file = QString::fromUtf8(raw);
     bfree(raw);
     action = static_cast<QAction *>(obs_frontend_add_tools_menu_qaction("독 모으기…"));
-    if (action)
-        controller = new odw::Docks(main, lock, reset, action, file);
+    if (action) {
+        ungroupAction = static_cast<QAction *>(obs_frontend_add_tools_menu_qaction("독 모으기 해제"));
+        controller = new odw::Docks(main, lock, reset, action, file, ungroupAction);
+        controller->resume();
+    }
 }
 }
 

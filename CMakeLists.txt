@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.28)
 project(OBSDockWindow VERSION 0.1.0 LANGUAGES CXX)
-set(ODG_BUILD "3" CACHE STRING "Independent numeric bundle build")
+set(ODG_BUILD "4" CACHE STRING "Independent numeric bundle build")
 if(NOT ODG_BUILD MATCHES "^[1-9][0-9]*$")
   message(FATAL_ERROR "Invalid ODG_BUILD")
 endif()

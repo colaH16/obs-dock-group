@@ -385,6 +385,9 @@ Layout loadLayout(const QString& file)
     if (!x || !y || !w || !h || !storableBox({*x, *y, *w, *h}))
         return {};
     layout.rect = QRect(int(*x), int(*y), int(*w), int(*h));
+    // Optional in version 1: files from earlier builds do not have it.
+    layout.reopen = root.value("reopen"_L1).toBool(false);
+    layout.restoring = root.value("restoring"_L1).toBool(false);
     return layout;
 }
 
@@ -402,6 +405,8 @@ bool saveLayout(const QString& file, const Layout& layout)
             QCryptographicHash::hash(layout.state, QCryptographicHash::Sha256).toHex())},
         {u"state"_s, QString::fromLatin1(layout.state.toBase64())},
         {u"rect"_s, QJsonArray{box.x, box.y, box.w, box.h}},
+        {u"reopen"_s, layout.reopen},
+        {u"restoring"_s, layout.restoring},
     };
     const QByteArray bytes = QJsonDocument(root).toJson(QJsonDocument::Compact);
     if (bytes.size() > kMaxFileBytes || !QDir().mkpath(QFileInfo(file).absolutePath()))

@@ -14,6 +14,7 @@
 #include <QStyle>
 #include <QStyleOptionButton>
 #include <QTemporaryDir>
+#include <QTabBar>
 #include <QTimer>
 #include <algorithm>
 #include <cstdio>
@@ -305,9 +306,15 @@ int main(int argc, char **argv)
             CHECK(!docks[0]->isHidden());
             lock.setChecked(true);
             CHECK(docks[0]->features() == QDockWidget::NoDockWidgetFeatures);
+            auto *bar = host->findChild<QTabBar *>(Qt::FindDirectChildrenOnly);
+            CHECK(bar && bar->count() == 2 && !bar->isMovable());
+            const int other = 1 - bar->currentIndex();
+            clickAt(bar, bar->tabRect(other).center());
+            CHECK(bar->currentIndex() == other);
             CHECK(trigger.isEnabled());
             lock.setChecked(false);
             CHECK(docks[0]->features() == QDockWidget::DockWidgetMovable);
+            CHECK(bar->isMovable());
         } else {
             CHECK(host->tabifiedDockWidgets(docks[0]).contains(docks[1]));
         }
@@ -324,6 +331,31 @@ int main(int argc, char **argv)
         for (auto d : docks)
             CHECK(d && d->parentWidget() == &main);
         CHECK(preview->width() == previewWidth);
+    }
+    // Growing the editable preview must not discard the original tabs or splits.
+    for (bool quit : {false, true}) {
+        main.resizeDocks({docks[0]}, {227}, Qt::Horizontal);
+        main.resizeDocks({docks[2]}, {191}, Qt::Vertical);
+        auto *active = docks[quit ? 3 : 2].data();
+        active->raise();
+        flush();
+        const auto width = docks[0]->width(), height = active->height();
+        CHECK(!active->visibleRegion().isEmpty());
+        CHECK(c.open(ids));
+        flush();
+        main.resize(1480, 960);
+        flush();
+        if (quit)
+            c.prepareShutdown();
+        else
+            c.restore();
+        flush();
+        CHECK(main.size() == QSize(1480, 960));
+        CHECK(main.tabifiedDockWidgets(docks[2]).contains(docks[3]));
+        CHECK(!active->visibleRegion().isEmpty());
+        CHECK(qAbs(docks[0]->width() - width) <= 1 && qAbs(active->height() - height) <= 1);
+        main.resize(1200, 800);
+        flush();
     }
     // Emulate a synchronous cancellation after removal but before attaching.
     auto cancel = QObject::connect(docks[0], &QDockWidget::visibilityChanged,
@@ -429,6 +461,17 @@ int main(int argc, char **argv)
     delete external;
     flush();
     CHECK(!c.window() && reset.isEnabled() && !c.open({monitor}));
+    // A non-directory path must not lose docks or silently claim a successful save.
+    {
+        QAction group, clear;
+        Docks bad(&main, &lock, &reset, &group, path + "/invalid", &clear);
+        CHECK(bad.open({"scenesDock"}));
+        flush();
+        auto *warning = main.findChild<QMessageBox *>();
+        CHECK(warning && warning->isVisible() && !warning->isModal());
+        bad.ungroup();
+        CHECK(!bad.window() && docks[0]->parentWidget() == &main);
+    }
     qInfo("PASS: layout validation, screen fallback, 100 round trips, tab layout, identity,"
           " actions, lock, shutdown, cancellation, removal/replacement, selection");
 }
